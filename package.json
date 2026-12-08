@@ -1,0 +1,9 @@
+{
+  "name": "reviewlens",
+  "version": "2.4.0",
+  "private": true,
+  "description": "ReviewLens — Chrome extension + Node backend that analyses Amazon / Flipkart / Myntra reviews with ML fake detection.",
+  "scripts": {
+    "start": "node reviewlens/backend/server.js"
+  }
+}
