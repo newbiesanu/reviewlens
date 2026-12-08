@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReviewLens</title><link rel="stylesheet" href="popup.css"></head>
+<body>
+  <header class="hero">
+    <div class="logo" aria-hidden="true"><span class="lens">🔍</span><span class="shine"></span></div>
+    <div><h1>ReviewLens</h1><p class="tagline">Should you buy it? Real reviews, one verdict.</p></div>
+  </header>
+
+  <main>
+    <label class="lbl" for="urlInput">Product link</label>
+    <div class="inputRow">
+      <input id="urlInput" type="url" placeholder="Paste Amazon / Flipkart / Myntra link…" autocomplete="off">
+      <span id="platformBadge" class="badge hidden">Platform</span>
+    </div>
+
+    <span class="lbl">What matters to you?</span>
+    <div id="prioRow" class="prioRow" role="group" aria-label="Your priorities">
+      <button class="prioChip" data-prio="quality">Quality</button>
+      <button class="prioChip" data-prio="value">Value for money</button>
+      <button class="prioChip" data-prio="sizeFit">Size / Fit</button>
+      <button class="prioChip" data-prio="comfort">Comfort</button>
+      <button class="prioChip" data-prio="durability">Durability</button>
+      <button class="prioChip" data-prio="delivery">Delivery</button>
+    </div>
+
+    <div class="row">
+      <button id="analyseBtn" class="primary"><span class="btnLabel">Analyse reviews</span><span class="spinner hidden"></span></button>
+      <button id="tabBtn" class="ghost">Use current tab</button>
+    </div>
+    <button id="demoBtn" class="linkBtn">No link handy? Try the demo →</button>
+    <button id="newLaunchDemoBtn" class="linkBtn">🆕 Newly launched product? Try the 2-review demo →</button>
+    <button id="fetchAllBtn" class="ghost hidden">📥 Fetch all reviews</button>
+    <p id="progress" class="note hidden"></p>
+    <p class="note tip">💡 For Flipkart, open the product page and click <b>Use current tab</b> so I can read the reviews on screen — then <b>Fetch all reviews</b> when it's offered to read every review page.</p>
+
+    <label class="proRow"><input type="checkbox" id="proToggle"> <span>Pro <span class="proFree">(free in beta)</span> — trend chart, all reviews, trust details</span></label>
+    <p id="error" class="error hidden" role="alert"></p>
+
+    <section id="skeleton" class="hidden" aria-hidden="true">
+      <div class="sk skTitle"></div><div class="sk skRing"></div>
+      <div class="sk skBar"></div><div class="sk skBar"></div><div class="sk skCard"></div>
+    </section>
+
+    <section id="results" class="hidden">
+      <div id="demoNotice" class="notice hidden">⚠️ Demo mode — backend unreachable or reviews blocked, showing sample data so you can see how it works.</div>
+      <div id="watchAlert" class="notice hidden"></div>
+      <div id="lowDataNotice" class="notice hidden"></div>
+      <h2 id="pTitle"></h2>
+      <p class="meta"><span id="pPlatform" class="badge"></span> <span id="pMeta"></span></p>
+      <p id="pNote" class="note hidden"></p>
+      <p id="factStrip" class="factStrip hidden"></p>
+      <p id="priceLine" class="priceLine hidden"></p>
+      <div id="priceChip" class="priceChip hidden"></div>
+      <div id="priceHistory" class="vCard hidden">
+        <h4>📉 Your price history (Pro)</h4>
+        <div id="priceBars" class="spark"></div>
+        <p id="priceHistoryNote" class="cardText"></p>
+      </div>
+
+      <div class="scoreWrap">
+        <div class="ringBox">
+          <svg class="ring" width="120" height="120" viewBox="0 0 120 120">
+            <circle class="ringBg" cx="60" cy="60" r="52"/>
+            <circle class="ringFg" id="ringFg" cx="60" cy="60" r="52"/>
+          </svg>
+          <div class="ringCenter"><span id="scoreNum">0</span><small>/ 10</small></div>
+        </div>
+        <div class="verdictBox">
+          <div id="verdictBadge" class="verdict">—</div>
+          <p id="confidence" class="conf"></p>
+          <button id="reanalyseBtn" class="linkBtn hidden">↻ Re-analyse (skip cache)</button>
+          <p class="stars">Overall rating: <b id="pRating">—</b></p>
+        </div>
+      </div>
+
+      <div id="personalCard" class="vCard personal hidden">
+        <h4>🎯 Verdict for YOU</h4>
+        <div class="miniScoreRow"><span id="personalScore" class="miniScore">—</span><span id="personalVerdict" class="miniVerdict">—</span></div>
+        <p id="personalNote" class="cardText"></p>
+      </div>
+
+      <div id="trendCard" class="vCard hidden">
+        <h4>📉 Quality over time</h4>
+        <p id="trendNote" class="cardText"></p>
+        <div id="trendBars" class="trendBars hidden">
+          <div class="trendRow"><span>Earlier</span><div class="bar"><div id="trendOlderBar" class="fill trendFill older"></div></div><b id="trendOlderVal">—</b></div>
+          <div class="trendRow"><span>Recent</span><div class="bar"><div id="trendRecentBar" class="fill trendFill recent"></div></div><b id="trendRecentVal">—</b></div>
+        </div>
+        <div id="sparkWrap" class="hidden"><div class="sparkLbl">Rating trend (Pro)</div><div id="spark" class="spark"></div></div>
+      </div>
+
+      <div id="trustCard" class="vCard hidden">
+        <h4>🛡️ Review trust</h4>
+        <div class="meterRow"><div class="bar meter"><div id="trustFill" class="fill trustFill"></div></div><b id="trustVal">—</b></div>
+        <p id="trustLevel" class="cardText"></p>
+        <p id="genuineLine" class="cardText hidden"></p>
+        <p id="trustAdjusted" class="cardText hidden"></p>
+        <ul id="trustSignals" class="miniList"></ul>
+        <ul id="buyReasons" class="miniList"></ul>
+      </div>
+
+      <div id="aspectCard" class="vCard hidden">
+        <h4>📊 How it scores on each thing</h4>
+        <div id="aspectRows"></div>
+      </div>
+
+      <div id="whyCard" class="vCard hidden">
+        <h4>🧾 Why this verdict</h4>
+        <ul id="whyList" class="miniList"></ul>
+        <p id="confidenceWhy" class="cardText"></p>
+      </div>
+
+      <div id="complaintCard" class="vCard hidden">
+        <h4>⚠️ Top complaints — in buyers' own words</h4>
+        <div id="complaintRows"></div>
+      </div>
+
+      <div id="fitCard" class="vCard hidden">
+        <h4>👤 Best for / Avoid if</h4>
+        <p id="fitText" class="cardText"></p>
+      </div>
+
+      <div id="watchCard" class="vCard hidden">
+        <h4>🔔 Watch this product (Pro)</h4>
+        <p class="cardText">Get told when something changes — checked every time you open this product's analysis.</p>
+        <div class="watchRow">
+          <label class="lbl" for="watchPrice">Tell me when the price drops to ₹</label>
+          <input id="watchPrice" type="number" min="1" placeholder="e.g. 999" autocomplete="off">
+        </div>
+        <label class="proRow"><input type="checkbox" id="watchReviews"> <span>Tell me when it reaches 30+ reviews (verdict gets much more reliable)</span></label>
+        <div class="row">
+          <button id="watchSaveBtn" class="primary">Save watch</button>
+          <button id="watchClearBtn" class="ghost">Remove watch</button>
+        </div>
+        <p id="watchStatus" class="cardText"></p>
+      </div>
+
+      <div class="cards2">
+        <div id="riskCard" class="vCard hidden">
+          <h4>↩️ Return risk</h4>
+          <p id="riskLevel" class="riskLevel">—</p>
+          <p id="riskText" class="cardText"></p>
+          <p id="sizingAdvice" class="cardText"></p>
+        </div>
+        <div id="realityCard" class="vCard hidden">
+          <h4>📸 Reality check</h4>
+          <p id="realityText" class="cardText"></p>
+        </div>
+      </div>
+
+      <div class="shareRow">
+        <button id="shareWa" class="shareBtn wa">Share on WhatsApp</button>
+        <button id="copyBtn" class="shareBtn">Copy summary</button>
+        <button id="cardBtn" class="shareBtn">Download card</button>
+      </div>
+      <div class="shareRow">
+        <button id="rcBtn" class="shareBtn">🧪 Open in Reality Checker</button>
+        <button id="rcJsonBtn" class="shareBtn">Download reviews JSON</button>
+        <button id="reportBtn" class="shareBtn proOnly hidden">📄 Full report (Pro)</button>
+      </div>
+      <p class="note tip">Reality Checker gives the full AI Reality Score analysis on these same reviews. If the site link is not set yet, use <b>Download reviews JSON</b> and import that file on the site.</p>
+
+      <div id="altPanel" class="vCard alt hidden">
+        <h4>🔎 Better alternatives to check</h4>
+        <p class="cardText">Search for alternatives — analyse them with ReviewLens before buying. These are search links, not verified picks.</p>
+        <div id="altLinks" class="altLinks"></div>
+      </div>
+
+      <h3>Sentiment of analysed reviews</h3>
+      <div class="sentRow"><span>Positive</span><div class="bar"><div id="barPos" class="fill pos"></div></div><b id="pctPos">0%</b></div>
+      <div class="sentRow"><span>Neutral</span><div class="bar"><div id="barNeu" class="fill neu"></div></div><b id="pctNeu">0%</b></div>
+      <div class="sentRow"><span>Negative</span><div class="bar"><div id="barNeg" class="fill neg"></div></div><b id="pctNeg">0%</b></div>
+      <p id="mlSentimentLine" class="cardText hidden"></p>
+
+      <h3>Rating distribution</h3>
+      <div id="distRows"></div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="proscons">Pros &amp; Cons</button>
+        <button class="tab" data-tab="reviews">Top reviews</button>
+      </div>
+      <div id="tab-proscons" class="tabPane active">
+        <div class="cards">
+          <div class="card proCard"><h4>👍 Pros</h4><ul id="prosList"></ul></div>
+          <div class="card conCard"><h4>👎 Cons</h4><ul id="consList"></ul></div>
+        </div>
+        <h4 class="sub">Common complaints</h4>
+        <div id="chips" class="chips"></div>
+      </div>
+      <div id="tab-reviews" class="tabPane">
+        <div id="reviewFilters" class="chips hidden"></div>
+        <div id="reviewCards"></div>
+      </div>
+
+      <div id="askCard" class="vCard hidden">
+        <h4>💬 Ask about this product (Pro)</h4>
+        <p class="cardText">Answers come only from the reviews analysed — real buyer quotes, not AI guesses.</p>
+        <div class="inputRow">
+          <input id="askInput" type="text" placeholder="e.g. does it run small? is the fabric good?" autocomplete="off">
+        </div>
+        <button id="askBtn" class="ghost">Ask</button>
+        <div id="askResults"></div>
+      </div>
+
+      <div id="compareWrap" class="vCard compare">
+        <h4>⚖️ Compare platforms</h4>
+        <p class="cardText">Paste links for the <b>same product</b> on other platforms and compare price + verdict.</p>
+        <input id="compareUrl1" type="url" placeholder="Same product on another platform (link 1)…" autocomplete="off">
+        <input id="compareUrl2" type="url" placeholder="…and another (link 2, optional)" autocomplete="off">
+        <button id="compareBtn" class="ghost compareBtn">Compare</button>
+        <p id="compareProgress" class="note hidden"></p>
+        <div id="compareTableWrap" class="hidden">
+          <table id="compareTable" class="compareTable"></table>
+          <p id="compareBest" class="cardText bestLine"></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="historyWrap" class="hidden">
+      <h3>Recent analyses</h3>
+      <div id="historyList"></div>
+    </section>
+  </main>
+  <footer>Backend: <code>localhost:8787</code> · Start it with <code>node server.js</code></footer>
+  <script src="popup.js"></script>
+</body></html>

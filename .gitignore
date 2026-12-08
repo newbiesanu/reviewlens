@@ -1,0 +1,16 @@
+# Node / OS
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+
+# Training data (large CSVs) — the Colab notebook downloads these automatically
+training/data/
+**/data/
+*.pkl
+__pycache__/
+*.pyc
+
+# Local-only artefacts
+*.zip
+reviewlens_COMPLETE_v4.zip

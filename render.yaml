@@ -1,0 +1,11 @@
+# Render deploy for the ReviewLens backend (free tier).
+# In Render: New -> Web Service -> connect this repo. Render reads this file.
+services:
+  - type: web
+    name: reviewlens-backend
+    env: node
+    plan: free
+    rootDir: reviewlens/backend
+    buildCommand: echo "no build needed - built-in Node modules only"
+    startCommand: node server.js
+    healthCheckPath: /health
