@@ -195,10 +195,34 @@ if (typeof module !== 'undefined' && module.exports) {
           break;
         }
       }
-      // Lazy-load: scroll down in steps so more reviews render.
-      for (let i = 0; i < 4; i++) { window.scrollBy(0, Math.round(window.innerHeight * 0.9)); await sleep(350); }
-      heading.scrollIntoView({ block: 'start' });
-      await sleep(400);
+      // Lazy-load: Flipkart/Amazon render only ~10-15 reviews at first and
+      // load more as you scroll — that is why a first fetch used to return
+      // only ~15 reviews on a product with thousands. Keep scrolling until
+      // the review count stops growing (or we hit the 400 cap / ~45s), so
+      // the user never has to scroll by hand. Scroll position is restored.
+      const startY = window.scrollY || 0;
+      const countNodes = () => {
+        try {
+          const c = sectionContainer(heading);
+          const hits = c.querySelectorAll('[data-hook="review"], .review, ._16PBlm, .col.EPCmJX, ._27a2W1, .t-ZTKy, [class*="reviewCard"], [class*="ReviewCard"]');
+          if (hits && hits.length > 0) return hits.length;
+          return Math.floor(((c.textContent || '').length) / 300);
+        } catch (e) { return 0; }
+      };
+      const scrollStart = Date.now();
+      let lastCount = countNodes(), stableRounds = 0, steps = 0;
+      while (Date.now() - scrollStart < 45000 && steps < 60) {
+        if (lastCount >= 400) break;
+        window.scrollBy(0, Math.round(window.innerHeight * 0.9));
+        await sleep(700);
+        steps++;
+        const n = countNodes();
+        if (n > lastCount) { lastCount = n; stableRounds = 0; }
+        else stableRounds++;
+        if (steps >= 4 && stableRounds >= 2) break;
+      }
+      try { window.scrollTo(0, startY); } catch (e) {}
+      await sleep(300);
     } catch (e) { /* best effort */ }
   }
 
@@ -403,11 +427,20 @@ if (typeof module !== 'undefined' && module.exports) {
       const data = await extractAllReviews();
       try { window.scrollTo(0, savedY); } catch (e) {}
       autoFetchRunning = false;
-      if (data.reviews && data.reviews.length >= 3) {
+      const target = Math.min(400, data.reviewsCount || 400);
+      if (data.reviews && data.reviews.length >= Math.max(3, target)) {
         try { await chrome.storage.local.set({ pendingUrl: info.url, pageExtraction: { ...data, at: Date.now(), auto: true } }); } catch (e) {}
         badge.textContent = `✓ ${data.reviews.length} reviews ready — open ReviewLens`;
         badge.classList.add('saved');
         autoFetchDone = true;
+      } else if (data.reviews && data.reviews.length >= 3) {
+        // Got some reviews but far fewer than the product total (e.g. 15 of
+        // 3,400): the page is still rendering more. Store what we have and
+        // try again shortly instead of locking in the small number.
+        try { await chrome.storage.local.set({ pendingUrl: info.url, pageExtraction: { ...data, at: Date.now(), auto: true } }); } catch (e) {}
+        badge.textContent = `✓ ${data.reviews.length} reviews ready — loading more…`;
+        if (!outOfTries) setTimeout(autoFetchAll, 5000);
+        else { badge.textContent = `✓ ${data.reviews.length} reviews ready — open ReviewLens`; autoFetchDone = true; }
       } else if (!outOfTries) {
         // Heading is there but reviews are still loading — keep waiting.
         badge.textContent = '🔍 ReviewLens: analyse reviews';
