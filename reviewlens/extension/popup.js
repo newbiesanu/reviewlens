@@ -1,7 +1,7 @@
 'use strict';
 /* ReviewLens popup logic v2.0. Works as an extension popup AND opened as a
  * plain web page (guards around chrome.*). */
-const API = 'http://localhost:8787';
+const API = 'https://reviewlens-backend-production-87bd3ed6.up.railway.app';
 const $ = id => document.getElementById(id);
 const hasChrome = typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local;
 

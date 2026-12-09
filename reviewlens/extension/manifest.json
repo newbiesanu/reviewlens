@@ -30,6 +30,7 @@
   ],
   "description": "Paste an Amazon, Flipkart or Myntra product link. ReviewLens analyses customer reviews and gives a clear Buy / Worth It / Avoid verdict.",
   "host_permissions": [
+    "https://reviewlens-backend-production-87bd3ed6.up.railway.app/*",
     "http://localhost:8787/*",
     "http://127.0.0.1:8787/*",
     "https://*.amazon.in/*",
