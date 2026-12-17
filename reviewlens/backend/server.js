@@ -161,7 +161,7 @@ async function handleAiAsk(req, res) {
       'You are ReviewLens AI Sarthi, a friendly buying guide for Indian shoppers.\n' +
       'Answer the user question using ONLY the product data and reviews below. ' +
       'Cite evidence from reviews (short quotes or counts) when possible. ' +
-      'Reply in the same language as the question (Hindi, Hinglish, or English). ' +
+      'Reply in English only. ' +
       'Keep it short and helpful (max ~120 words). If the reviews do not cover the question, say so honestly. ' +
       'Never invent prices, specs, or reviews.\n\n' +
       'PRODUCT DATA:\n' + JSON.stringify(context) + '\n\nQUESTION: ' + question;
