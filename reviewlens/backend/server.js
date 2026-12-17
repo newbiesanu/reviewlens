@@ -120,7 +120,8 @@ function send(res, code, obj) {
 // SECURITY: the API key lives ONLY in the GEMINI_API_KEY env var on the
 // server (Railway Variables). It is never in extension code or the repo.
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-function aiConfigured() { return !!process.env.GEMINI_API_KEY; }
+function geminiKey() { return String(process.env.GEMINI_API_KEY || '').trim().replace(/^["']|["']$/g, ''); }
+function aiConfigured() { return !!geminiKey(); }
 const clip = (v, n) => String(v == null ? '' : v).slice(0, n);
 
 async function handleAiAsk(req, res) {
@@ -171,7 +172,7 @@ async function handleAiAsk(req, res) {
       const resp = await fetch(
         'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(GEMINI_MODEL) + ':generateContent',
         { method: 'POST', signal: ctrl.signal,
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey() },
           body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
             generationConfig: { temperature: 0.4, maxOutputTokens: 500 }
@@ -181,7 +182,10 @@ async function handleAiAsk(req, res) {
         return send(res, 429, { ok: false, configured: true, error: 'AI free quota reached for now — please try again in a little while.' });
       }
       if (!resp.ok) {
-        return send(res, 502, { ok: false, configured: true, error: 'AI service is unavailable right now. Please try again later.' });
+        let detail = '';
+        try { const e = await resp.json(); detail = (e && e.error && (e.error.status || e.error.message)) || ''; } catch {}
+        console.error('Gemini upstream error', resp.status, String(detail).slice(0, 200));
+        return send(res, 502, { ok: false, configured: true, upstream: resp.status, error: 'AI service is unavailable right now. Please try again later.' });
       }
       const data = await resp.json();
       const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content
