@@ -180,7 +180,7 @@ async function handleAiAsk(req, res) {
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey() },
             body: JSON.stringify({
               contents: [{ role: 'user', parts: [{ text: prompt }] }],
-              generationConfig: { temperature: 0.4, maxOutputTokens: 500 }
+              generationConfig: { temperature: 0.4, maxOutputTokens: 1500 }
             }) });
         if (resp.status !== 404) break;
         console.error('Gemini model not available for this key:', model);
