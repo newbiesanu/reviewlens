@@ -116,10 +116,94 @@ function send(res, code, obj) {
   res.end(body);
 }
 
+// ---- Gemini AI (Pro) ----
+// SECURITY: the API key lives ONLY in the GEMINI_API_KEY env var on the
+// server (Railway Variables). It is never in extension code or the repo.
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+function aiConfigured() { return !!process.env.GEMINI_API_KEY; }
+const clip = (v, n) => String(v == null ? '' : v).slice(0, n);
+
+async function handleAiAsk(req, res) {
+  let body = '';
+  req.on('data', c => { body += c; if (body.length > 2e5) req.destroy(); });
+  req.on('end', async () => {
+    let p;
+    try { p = JSON.parse(body || '{}'); } catch { return send(res, 400, { ok: false, error: 'Invalid JSON.' }); }
+    const question = clip(p.question, 500).trim();
+    if (!question) return send(res, 400, { ok: false, error: 'Question is required.' });
+    if (!aiConfigured()) {
+      return send(res, 503, { ok: false, configured: false, error: 'AI not configured yet' });
+    }
+    // Cap everything to protect the free Gemini quota.
+    const prod = p.product || {};
+    const complaints = (Array.isArray(p.complaints) ? p.complaints : []).slice(0, 8)
+      .map(c => ({ label: clip(c && c.label, 60), count: Number(c && c.count) || 0, example: clip(c && c.example, 300) }));
+    const pros = (Array.isArray(p.pros) ? p.pros : []).slice(0, 8).map(s => clip(s, 200));
+    const cons = (Array.isArray(p.cons) ? p.cons : []).slice(0, 8).map(s => clip(s, 200));
+    const reviews = (Array.isArray(p.reviews) ? p.reviews : []).slice(0, 30)
+      .map(r => ({ text: clip(r && r.text, 400), rating: (r && typeof r.rating === 'number') ? r.rating : null }))
+      .filter(r => r.text.trim().length > 3);
+
+    const context = {
+      product: {
+        title: clip(prod.title, 200), platform: clip(prod.platform, 30),
+        price: (typeof prod.price === 'number') ? prod.price : null,
+        score: (typeof prod.score === 'number') ? prod.score : null,
+        verdict: clip(prod.verdict, 40),
+        genuineRating: (typeof prod.genuineRating === 'number') ? prod.genuineRating : null,
+        shownRating: (typeof prod.shownRating === 'number') ? prod.shownRating : null,
+        fakePercent: (typeof prod.fakePercent === 'number') ? prod.fakePercent : null
+      },
+      complaints, pros, cons, reviews
+    };
+    const prompt =
+      'You are ReviewLens AI Sarthi, a friendly buying guide for Indian shoppers.\n' +
+      'Answer the user question using ONLY the product data and reviews below. ' +
+      'Cite evidence from reviews (short quotes or counts) when possible. ' +
+      'Reply in the same language as the question (Hindi, Hinglish, or English). ' +
+      'Keep it short and helpful (max ~120 words). If the reviews do not cover the question, say so honestly. ' +
+      'Never invent prices, specs, or reviews.\n\n' +
+      'PRODUCT DATA:\n' + JSON.stringify(context) + '\n\nQUESTION: ' + question;
+
+    try {
+      const ctrl = new AbortController();
+      const to = setTimeout(() => ctrl.abort(), 25000);
+      const resp = await fetch(
+        'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(GEMINI_MODEL) + ':generateContent',
+        { method: 'POST', signal: ctrl.signal,
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.4, maxOutputTokens: 500 }
+          }) });
+      clearTimeout(to);
+      if (resp.status === 429) {
+        return send(res, 429, { ok: false, configured: true, error: 'AI free quota reached for now — please try again in a little while.' });
+      }
+      if (!resp.ok) {
+        return send(res, 502, { ok: false, configured: true, error: 'AI service is unavailable right now. Please try again later.' });
+      }
+      const data = await resp.json();
+      const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content
+        ? data.candidates[0].content.parts || [] : [];
+      const answer = parts.map(x => x.text || '').join('').trim();
+      if (!answer) return send(res, 502, { ok: false, configured: true, error: 'AI gave an empty answer. Please try again.' });
+      return send(res, 200, { ok: true, configured: true, answer, model: GEMINI_MODEL });
+    } catch (e) {
+      const msg = e && e.name === 'AbortError'
+        ? 'AI took too long to answer. Please try again.'
+        : 'AI service is unavailable right now. Please try again later.';
+      return send(res, 502, { ok: false, configured: true, error: msg });
+    }
+  });
+}
+
 const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, {});
   const path = new URL(req.url, 'http://x').pathname;
   if (req.method === 'GET' && path === '/health') return send(res, 200, { ok: true, service: 'reviewlens-backend', time: new Date().toISOString() });
+  if (req.method === 'GET' && path === '/ai/status') return send(res, 200, { ok: true, configured: aiConfigured() });
+  if (req.method === 'POST' && path === '/ai/ask') return handleAiAsk(req, res);
   if (req.method === 'POST' && (path === '/analyse' || path === '/analyse/demo' || path === '/analyse/reviews')) {
     let body = '';
     req.on('data', c => { body += c; if (body.length > 1e6) req.destroy(); });
