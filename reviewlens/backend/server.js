@@ -169,14 +169,22 @@ async function handleAiAsk(req, res) {
     try {
       const ctrl = new AbortController();
       const to = setTimeout(() => ctrl.abort(), 25000);
-      const resp = await fetch(
-        'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(GEMINI_MODEL) + ':generateContent',
-        { method: 'POST', signal: ctrl.signal,
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey() },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.4, maxOutputTokens: 500 }
-          }) });
+      const modelsToTry = [GEMINI_MODEL, 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-flash-latest']
+        .filter((m, i, a) => a.indexOf(m) === i);
+      let resp = null, usedModel = GEMINI_MODEL;
+      for (const model of modelsToTry) {
+        usedModel = model;
+        resp = await fetch(
+          'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent',
+          { method: 'POST', signal: ctrl.signal,
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey() },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              generationConfig: { temperature: 0.4, maxOutputTokens: 500 }
+            }) });
+        if (resp.status !== 404) break;
+        console.error('Gemini model not available for this key:', model);
+      }
       clearTimeout(to);
       if (resp.status === 429) {
         return send(res, 429, { ok: false, configured: true, error: 'AI free quota reached for now — please try again in a little while.' });
@@ -192,7 +200,7 @@ async function handleAiAsk(req, res) {
         ? data.candidates[0].content.parts || [] : [];
       const answer = parts.map(x => x.text || '').join('').trim();
       if (!answer) return send(res, 502, { ok: false, configured: true, error: 'AI gave an empty answer. Please try again.' });
-      return send(res, 200, { ok: true, configured: true, answer, model: GEMINI_MODEL });
+      return send(res, 200, { ok: true, configured: true, answer, model: usedModel });
     } catch (e) {
       const msg = e && e.name === 'AbortError'
         ? 'AI took too long to answer. Please try again.'
